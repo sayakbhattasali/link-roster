@@ -1,0 +1,325 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { Plus, Link2, Loader2, Sparkles, QrCode, Edit3 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/context/AuthContext";
+import { BannerCard } from "@/components/BannerCard";
+import { CropModal } from "@/components/CropModal";
+import { QRCodeModal } from "@/components/QRCodeModal";
+import { EditUsernameModal } from "@/components/EditUsernameModal";
+import { parseDomainInfo } from "@/utils/domain";
+import { uploadToCloudinary } from "@/utils/cloudinary";
+import {
+  getUserLinks,
+  saveUserLink,
+  deleteUserLink,
+  updateLinkImage,
+  RosterLinkItem,
+} from "@/services/rosterService";
+
+export default function Dashboard() {
+  const { user, loading: authLoading, signInWithGoogle } = useAuth();
+
+  const [links, setLinks] = useState<RosterLinkItem[]>([]);
+  const [loadingLinks, setLoadingLinks] = useState(true);
+  const [newUrl, setNewUrl] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Image Cropper State
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [selectedFileUrl, setSelectedFileUrl] = useState<string | null>(null);
+  const [activeLinkId, setActiveLinkId] = useState<string | null>(null);
+
+  // QR Code Modal State
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+
+  // Username Handle State
+  const [username, setUsername] = useState<string>("");
+  const [editUsernameOpen, setEditUsernameOpen] = useState(false);
+
+  // Load user's claimed username from Firestore on mount
+  useEffect(() => {
+    if (!user) return;
+    const loadProfile = async () => {
+      try {
+        const userDoc = await getDoc(doc(db, "users", user.uid));
+        if (userDoc.exists() && userDoc.data()?.username) {
+          setUsername(userDoc.data().username);
+        } else {
+          setUsername(
+            user.email?.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") || "user"
+          );
+        }
+      } catch (err) {
+        console.error("Failed to load user profile handle:", err);
+      }
+    };
+    loadProfile();
+  }, [user]);
+
+  // Load links from Firestore once user is verified
+  useEffect(() => {
+    async function fetchLinks() {
+      if (!user) return;
+      try {
+        setLoadingLinks(true);
+        const userLinks = await getUserLinks(user.uid);
+        setLinks(userLinks);
+      } catch (err) {
+        console.error("Failed to fetch links:", err);
+      } finally {
+        setLoadingLinks(false);
+      }
+    }
+
+    if (!authLoading) {
+      if (user) {
+        fetchLinks();
+      } else {
+        setLoadingLinks(false);
+      }
+    }
+  }, [user, authLoading]);
+
+  // Handle adding a new link
+  const handleAddLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newUrl.trim() || !user) return;
+
+    try {
+      setIsSubmitting(true);
+      let formattedUrl = newUrl.trim();
+      if (!/^https?:\/\//i.test(formattedUrl)) {
+        formattedUrl = `https://${formattedUrl}`;
+      }
+
+      const { name, domain, defaultImage } = parseDomainInfo(formattedUrl);
+      const newLinkId = `link_${Date.now()}`;
+
+      const newLinkItem: Omit<RosterLinkItem, "createdAt"> = {
+        id: newLinkId,
+        url: formattedUrl,
+        title: name,
+        domain: domain,
+        bgImage: defaultImage,
+        order: links.length,
+      };
+
+      await saveUserLink(user.uid, newLinkItem);
+      setLinks((prev) => [newLinkItem as RosterLinkItem, ...prev]);
+      setNewUrl("");
+    } catch (err) {
+      console.error("Failed to create link:", err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle link deletion
+  const handleDeleteLink = async (linkId: string) => {
+    if (!user) return;
+    try {
+      setLinks((prev) => prev.filter((item) => item.id !== linkId));
+      await deleteUserLink(user.uid, linkId);
+    } catch (err) {
+      console.error("Failed to delete link:", err);
+    }
+  };
+
+  // Trigger file selection for banner image
+  const handleInitiateImageCrop = (linkId: string, file: File) => {
+    setActiveLinkId(linkId);
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      setSelectedFileUrl(reader.result?.toString() || null);
+      setCropModalOpen(true);
+    });
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveCroppedImage = async (croppedBase64: string) => {
+    if (!user || !activeLinkId) return;
+    try {
+      // 1. Upload base64 to Cloudinary CDN
+      const cdnUrl = await uploadToCloudinary(croppedBase64);
+
+      // 2. Update local UI state immediately
+      setLinks((prev) =>
+        prev.map((l) => (l.id === activeLinkId ? { ...l, bgImage: cdnUrl } : l))
+      );
+
+      // 3. Save only the lightweight CDN URL to Firestore
+      await updateLinkImage(user.uid, activeLinkId, cdnUrl);
+    } catch (err) {
+      console.error("Upload error:", err);
+      alert("Failed to upload image. Please verify your Cloudinary config.");
+    } finally {
+      setCropModalOpen(false);
+      setSelectedFileUrl(null);
+      setActiveLinkId(null);
+    }
+  };
+
+  // Auth gatekeeper view
+  if (!authLoading && !user) {
+    return (
+      <div className="flex-grow flex items-center justify-center px-4 py-20">
+        <div className="max-w-md w-full text-center bg-[var(--bg-surface)] p-8 sm:p-10 rounded-3xl border border-[var(--border-default)] shadow-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-[var(--accent-amber-muted)] text-[var(--accent-amber)] flex items-center justify-center mx-auto mb-6 border border-[var(--accent-amber)]/20">
+            <Sparkles className="w-7 h-7" />
+          </div>
+          <h2 className="font-heading text-2xl font-bold mb-3 text-[var(--text-primary)]">Sign in to manage your Roster</h2>
+          <p className="text-[var(--text-secondary)] text-sm mb-8 leading-relaxed">
+            Create custom visual cards, upload banner backgrounds, and generate resume-ready links.
+          </p>
+          <button
+            onClick={() => signInWithGoogle()}
+            className="w-full py-3.5 px-6 bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] text-[var(--bg-primary)] font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] shadow-lg shadow-[var(--accent-amber)]/10"
+          >
+            Sign In with Google
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-14">
+      {/* Header Info */}
+      <div className="mb-8 sm:mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl sm:text-4xl font-extrabold tracking-tight mb-2 text-[var(--text-primary)]">
+            Your Link Roster
+          </h1>
+          <p className="text-[var(--text-secondary)] text-sm sm:text-base">
+            Paste destination URLs below to build your visual stack.
+          </p>
+          <div className="w-12 h-0.5 rounded-full bg-[var(--accent-amber)] mt-3 opacity-60" />
+        </div>
+
+        {/* Action Buttons: Username Handle Pill + Share & QR Code */}
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          {/* Username Editor Pill */}
+          <button
+            onClick={() => setEditUsernameOpen(true)}
+            className="flex items-center gap-2 px-3.5 py-2.5 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-default)] rounded-xl text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all group shadow-sm"
+          >
+            <span className="text-[var(--accent-amber)] font-semibold">@{username || "set-handle"}</span>
+            <Edit3 className="w-3.5 h-3.5 text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] transition-colors" />
+          </button>
+
+          {/* Share & QR Code */}
+          <button
+            onClick={() => setQrModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-default)] text-[var(--text-primary)] text-xs font-semibold rounded-xl transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-sm"
+          >
+            <QrCode className="w-4 h-4 text-[var(--accent-amber)]" />
+            <span>Share & QR</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Add Link Input Bar */}
+      <form onSubmit={handleAddLink} className="flex gap-2 sm:gap-3 mb-10">
+        <div className="relative flex-grow">
+          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+            <Link2 className="h-5 w-5 text-[var(--text-tertiary)]" />
+          </div>
+          <input
+            type="text"
+            value={newUrl}
+            onChange={(e) => setNewUrl(e.target.value)}
+            placeholder="Paste URL (e.g., github.com/username)"
+            disabled={isSubmitting}
+            className="w-full pl-11 pr-4 py-3.5 sm:py-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl focus:outline-none focus:border-[var(--accent-amber)]/50 focus:ring-1 focus:ring-[var(--accent-amber)]/30 transition-all text-sm sm:text-base text-[var(--text-primary)] placeholder-[var(--text-tertiary)] disabled:opacity-50"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={isSubmitting || !newUrl.trim()}
+          className="px-5 sm:px-7 py-3.5 sm:py-4 bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] disabled:bg-[var(--bg-surface-elevated)] disabled:text-[var(--text-tertiary)] text-[var(--bg-primary)] rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg shadow-[var(--accent-amber)]/10 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
+        >
+          {isSubmitting ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <>
+              <Plus className="w-5 h-5" />
+              <span className="hidden sm:inline">Add Link</span>
+            </>
+          )}
+        </button>
+      </form>
+
+      {/* Banner Cards Stack */}
+      {loadingLinks ? (
+        <div className="flex flex-col items-center justify-center py-20 gap-3 text-[var(--text-tertiary)]">
+          <Loader2 className="w-8 h-8 animate-spin text-[var(--accent-amber)]" />
+          <p className="text-sm">Loading your roster...</p>
+        </div>
+      ) : links.length === 0 ? (
+        <div className="text-center py-16 px-4 border border-dashed border-[var(--border-default)] rounded-2xl bg-[var(--bg-surface)]/50">
+          <Link2 className="w-10 h-10 text-[var(--text-tertiary)] mx-auto mb-3" />
+          <h3 className="font-heading text-lg font-semibold text-[var(--text-secondary)] mb-1">No links added yet</h3>
+          <p className="text-sm text-[var(--text-tertiary)] max-w-sm mx-auto">
+            Paste your first project, GitHub repository, or portfolio link above to generate a banner.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4 sm:space-y-6">
+          <AnimatePresence>
+            {links.map((link) => (
+              <motion.div
+                key={link.id}
+                initial={{ opacity: 0, y: 15, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <BannerCard
+                  data={link}
+                  onDelete={() => handleDeleteLink(link.id)}
+                  onImageSelect={(file) => handleInitiateImageCrop(link.id, file)}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+
+      {/* Cropper Modal */}
+      <CropModal
+        isOpen={cropModalOpen}
+        imageUrl={selectedFileUrl}
+        onClose={() => {
+          setCropModalOpen(false);
+          setSelectedFileUrl(null);
+          setActiveLinkId(null);
+        }}
+        onSave={handleSaveCroppedImage}
+      />
+
+      {/* Render QRCodeModal */}
+      <QRCodeModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        username={username || user?.email?.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") || "user"}
+        displayName={user?.displayName || "My Roster"}
+        avatarUrl={user?.photoURL || undefined}
+      />
+
+      {/* Render EditUsernameModal */}
+      {user && (
+        <EditUsernameModal
+          isOpen={editUsernameOpen}
+          onClose={() => setEditUsernameOpen(false)}
+          uid={user.uid}
+          currentUsername={username}
+          onUpdated={(newHandle) => setUsername(newHandle)}
+        />
+      )}
+    </div>
+  );
+}

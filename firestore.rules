@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // User profile document
+    match /users/{userId} {
+      // Anyone can read profiles to view public rosters
+      allow read: if true;
+      // Only the authenticated owner can create or update their profile
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Subcollection for links
+      match /links/{linkId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+}

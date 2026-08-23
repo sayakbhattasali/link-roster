@@ -1,26 +1,119 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Base backgrounds */
+  --bg-primary: #0F1117;
+  --bg-surface: #161821;
+  --bg-surface-elevated: #1C1F2B;
+  --bg-surface-hover: #222533;
+
+  /* Accent palette */
+  --accent-amber: #E8A838;
+  --accent-amber-hover: #F0B94D;
+  --accent-amber-muted: rgba(232, 168, 56, 0.12);
+  --accent-amber-glow: rgba(232, 168, 56, 0.06);
+  --accent-teal: #3B9B8F;
+  --accent-teal-muted: rgba(59, 155, 143, 0.15);
+
+  /* Text hierarchy */
+  --text-primary: #F0EDE8;
+  --text-secondary: #9B978F;
+  --text-tertiary: #6B6760;
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.16);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-primary);
+  --color-surface: var(--bg-surface);
+  --color-surface-elevated: var(--bg-surface-elevated);
+  --color-accent: var(--accent-amber);
+  --color-accent-hover: var(--accent-amber-hover);
+  --color-accent-muted: var(--accent-amber-muted);
+  --color-teal: var(--accent-teal);
+  --color-teal-muted: var(--accent-teal-muted);
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-dm-sans);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+::selection {
+  background: rgba(232, 168, 56, 0.25);
+  color: #fff;
+}
+
+/* Custom range slider styling */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-track {
+  height: 6px;
+  background: var(--bg-surface-elevated);
+  border-radius: 999px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  margin-top: -6px;
+  box-shadow: 0 0 8px rgba(232, 168, 56, 0.3);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  background: var(--bg-surface-elevated);
+  border-radius: 999px;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  border: none;
+  box-shadow: 0 0 8px rgba(232, 168, 56, 0.3);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bg-surface-elevated);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--bg-surface-hover);
 }
