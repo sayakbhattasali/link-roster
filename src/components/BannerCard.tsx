@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { motion } from "framer-motion";
+import { motion, DragControls } from "framer-motion";
 import { Trash2, Image as ImageIcon, ExternalLink, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { RosterLinkItem } from "@/services/rosterService";
 
@@ -17,6 +17,7 @@ export interface LinkItem extends Partial<RosterLinkItem> {
 interface BannerCardProps {
   data: LinkItem;
   isPublicView?: boolean;
+  dragControls?: DragControls;
   onEditImage?: (linkId: string) => void;
   onImageSelect?: (file: File) => void;
   onDelete?: (linkId: string) => void;
@@ -29,6 +30,7 @@ interface BannerCardProps {
 export function BannerCard({
   data,
   isPublicView = false,
+  dragControls,
   onEditImage,
   onImageSelect,
   onDelete,
@@ -91,7 +93,16 @@ export function BannerCard({
         {/* Left Side: Drag Grip + Title + Domain with padded right-margin to prevent overlap with right actions */}
         <div className={`flex items-center gap-2.5 sm:gap-3.5 min-w-0 ${isPublicView ? 'pr-10' : 'pr-20 sm:pr-36'}`}>
           {!isPublicView && (
-            <div className="text-white/40 group-hover:text-[var(--accent-amber)] cursor-grab active:cursor-grabbing p-1 transition-colors flex-shrink-0">
+            <div
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                if (dragControls) {
+                  dragControls.start(e);
+                }
+              }}
+              className="text-white/40 group-hover:text-[var(--accent-amber)] cursor-grab active:cursor-grabbing p-1.5 transition-colors flex-shrink-0 touch-none z-20"
+              title="Drag 6-dot icon to reorder"
+            >
               <GripVertical className="w-4 h-4" />
             </div>
           )}

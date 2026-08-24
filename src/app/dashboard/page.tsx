@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Plus, Link2, Loader2, Sparkles, QrCode, Edit3 } from "lucide-react";
-import { motion, AnimatePresence, Reorder } from "framer-motion";
+import { motion, AnimatePresence, Reorder, useDragControls } from "framer-motion";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
@@ -20,6 +20,47 @@ import {
   updateLinksOrder,
   RosterLinkItem,
 } from "@/services/rosterService";
+
+function ReorderableCardItem({
+  link,
+  index,
+  totalLinks,
+  onDelete,
+  onImageSelect,
+  onMoveUp,
+  onMoveDown,
+}: {
+  link: RosterLinkItem;
+  index: number;
+  totalLinks: number;
+  onDelete: (id: string) => void;
+  onImageSelect: (linkId: string, file: File) => void;
+  onMoveUp: (index: number) => void;
+  onMoveDown: (index: number) => void;
+}) {
+  const dragControls = useDragControls();
+
+  return (
+    <Reorder.Item
+      key={link.id}
+      value={link}
+      dragListener={false}
+      dragControls={dragControls}
+      className="relative select-none"
+    >
+      <BannerCard
+        data={link}
+        dragControls={dragControls}
+        onDelete={() => onDelete(link.id)}
+        onImageSelect={(file) => onImageSelect(link.id, file)}
+        onMoveUp={() => onMoveUp(index)}
+        onMoveDown={() => onMoveDown(index)}
+        canMoveUp={index > 0}
+        canMoveDown={index < totalLinks - 1}
+      />
+    </Reorder.Item>
+  );
+}
 
 export default function Dashboard() {
   const { user, loading: authLoading, signInWithGoogle } = useAuth();
@@ -326,21 +367,16 @@ export default function Dashboard() {
         >
           <AnimatePresence initial={false}>
             {links.map((link, index) => (
-              <Reorder.Item
+              <ReorderableCardItem
                 key={link.id}
-                value={link}
-                className="relative touch-none select-none"
-              >
-                <BannerCard
-                  data={link}
-                  onDelete={() => handleDeleteLink(link.id)}
-                  onImageSelect={(file) => handleInitiateImageCrop(link.id, file)}
-                  onMoveUp={() => handleMoveUp(index)}
-                  onMoveDown={() => handleMoveDown(index)}
-                  canMoveUp={index > 0}
-                  canMoveDown={index < links.length - 1}
-                />
-              </Reorder.Item>
+                link={link}
+                index={index}
+                totalLinks={links.length}
+                onDelete={handleDeleteLink}
+                onImageSelect={handleInitiateImageCrop}
+                onMoveUp={handleMoveUp}
+                onMoveDown={handleMoveDown}
+              />
             ))}
           </AnimatePresence>
         </Reorder.Group>
