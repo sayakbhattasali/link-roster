@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 import { motion } from "framer-motion";
-import { Trash2, Image as ImageIcon, ExternalLink, Globe, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
+import { Trash2, Image as ImageIcon, ExternalLink, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { RosterLinkItem } from "@/services/rosterService";
 
 export interface LinkItem extends Partial<RosterLinkItem> {
@@ -88,19 +88,15 @@ export function BannerCard({
         rel="noopener noreferrer"
         className="relative z-10 w-full h-16 sm:h-20 px-3 sm:px-6 flex items-center justify-between no-underline"
       >
-        {/* Left Side: Drag Grip + Favicon / Icon + Title + Domain */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 pr-3">
+        {/* Left Side: Drag Grip + Title + Domain with padded right-margin to prevent overlap with right actions */}
+        <div className={`flex items-center gap-2.5 sm:gap-3.5 min-w-0 ${isPublicView ? 'pr-10' : 'pr-20 sm:pr-36'}`}>
           {!isPublicView && (
             <div className="text-white/40 group-hover:text-[var(--accent-amber)] cursor-grab active:cursor-grabbing p-1 transition-colors flex-shrink-0">
               <GripVertical className="w-4 h-4" />
             </div>
           )}
 
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[var(--accent-amber-muted)] backdrop-blur-md border border-[var(--accent-amber)]/20 flex items-center justify-center flex-shrink-0 shadow-inner">
-            <Globe className="w-5 h-5 text-[var(--accent-amber)]" />
-          </div>
-
-          <div className="min-w-0 text-left">
+          <div className="min-w-0 text-left overflow-hidden">
             <h4 className="font-heading text-white font-semibold text-sm sm:text-base leading-tight truncate drop-shadow-sm group-hover:text-[var(--accent-amber)] transition-colors">
               {data.title || displayDomain || "Untitled Link"}
             </h4>
@@ -143,7 +139,7 @@ export function BannerCard({
               }}
               disabled={!canMoveUp}
               title="Move Up"
-              className="p-1.5 rounded-xl bg-black/60 hover:bg-black/90 disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
+              className="hidden sm:flex p-1.5 rounded-xl bg-black/60 hover:bg-black/90 disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -158,7 +154,7 @@ export function BannerCard({
               }}
               disabled={!canMoveDown}
               title="Move Down"
-              className="p-1.5 rounded-xl bg-black/60 hover:bg-black/90 disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
+              className="hidden sm:flex p-1.5 rounded-xl bg-black/60 hover:bg-black/90 disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -200,4 +196,5 @@ export function BannerCard({
     </motion.div>
   );
 }
+
 
