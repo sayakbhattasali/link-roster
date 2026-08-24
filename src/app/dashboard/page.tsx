@@ -41,24 +41,29 @@ export default function Dashboard() {
   const [username, setUsername] = useState<string>("");
   const [editUsernameOpen, setEditUsernameOpen] = useState(false);
 
-  // Load user's claimed username from Firestore on mount
+  // Load user's claimed username directly from Firestore on mount
   useEffect(() => {
     if (!user) return;
-    const loadProfile = async () => {
+
+    const fetchUserProfile = async () => {
       try {
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists() && userDoc.data()?.username) {
-          setUsername(userDoc.data().username);
+        const userDocRef = doc(db, "users", user.uid);
+        const userDocSnap = await getDoc(userDocRef);
+
+        if (userDocSnap.exists() && userDocSnap.data()?.username) {
+          // Use the claimed custom handle
+          setUsername(userDocSnap.data().username);
         } else {
-          setUsername(
-            user.email?.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") || "user"
-          );
+          // Fallback to email prefix only if no handle exists yet
+          const defaultHandle = user.email ? user.email.split("@")[0] : "user";
+          setUsername(defaultHandle);
         }
       } catch (err) {
-        console.error("Failed to load user profile handle:", err);
+        console.error("Error fetching username:", err);
       }
     };
-    loadProfile();
+
+    fetchUserProfile();
   }, [user]);
 
   // Load links from Firestore once user is verified
