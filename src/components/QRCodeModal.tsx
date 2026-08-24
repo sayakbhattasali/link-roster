@@ -105,7 +105,12 @@ export function QRCodeModal({
           <div className="flex items-center gap-3 mb-6">
             <div className="w-11 h-11 rounded-full overflow-hidden bg-[var(--bg-surface-elevated)] border border-[var(--border-default)]">
               {avatarUrl ? (
-                <img src={getHighResAvatarUrl(avatarUrl)} alt={displayName} className="w-full h-full object-cover" />
+                <img
+                  src={getHighResAvatarUrl(avatarUrl)}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
               ) : (
                 <div className="w-full h-full flex items-center justify-center font-bold text-[var(--bg-primary)] bg-[var(--accent-amber)] font-heading">
                   {displayName.charAt(0).toUpperCase()}

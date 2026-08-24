@@ -5,6 +5,7 @@ import {
   setDoc,
   deleteDoc,
   updateDoc,
+  writeBatch,
   query,
   orderBy,
   serverTimestamp,
@@ -71,3 +72,20 @@ export async function updateLinkImage(
     updatedAt: serverTimestamp(),
   });
 }
+
+// Persist reordered array of links to Firestore
+export async function updateLinksOrder(
+  userId: string,
+  reorderedLinks: RosterLinkItem[]
+): Promise<void> {
+  const batch = writeBatch(db);
+  reorderedLinks.forEach((link, index) => {
+    const linkRef = doc(db, "users", userId, "links", link.id);
+    batch.update(linkRef, {
+      order: index,
+      updatedAt: serverTimestamp(),
+    });
+  });
+  await batch.commit();
+}
+

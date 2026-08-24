@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 import { motion } from "framer-motion";
-import { Trash2, Image as ImageIcon, ExternalLink, Globe } from "lucide-react";
+import { Trash2, Image as ImageIcon, ExternalLink, Globe, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { RosterLinkItem } from "@/services/rosterService";
 
 export interface LinkItem extends Partial<RosterLinkItem> {
@@ -20,6 +20,10 @@ interface BannerCardProps {
   onEditImage?: (linkId: string) => void;
   onImageSelect?: (file: File) => void;
   onDelete?: (linkId: string) => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
 
 export function BannerCard({
@@ -28,6 +32,10 @@ export function BannerCard({
   onEditImage,
   onImageSelect,
   onDelete,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp = true,
+  canMoveDown = true,
 }: BannerCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -55,8 +63,8 @@ export function BannerCard({
 
   return (
     <motion.div
-      whileHover={{ scale: 1.015, y: -2 }}
-      whileTap={{ scale: 0.985 }}
+      whileHover={{ scale: 1.01, y: -2 }}
+      whileTap={{ scale: 0.99 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className="group relative w-full mb-3 rounded-2xl overflow-hidden shadow-lg border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-all duration-300 bg-[var(--bg-surface-elevated)]"
     >
@@ -78,10 +86,16 @@ export function BannerCard({
         href={formattedUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative z-10 w-full h-16 sm:h-20 px-4 sm:px-6 flex items-center justify-between no-underline"
+        className="relative z-10 w-full h-16 sm:h-20 px-3 sm:px-6 flex items-center justify-between no-underline"
       >
-        {/* Left Side: Favicon / Icon + Title + Domain */}
-        <div className="flex items-center gap-3.5 min-w-0 pr-3">
+        {/* Left Side: Drag Grip + Favicon / Icon + Title + Domain */}
+        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 pr-3">
+          {!isPublicView && (
+            <div className="text-white/40 group-hover:text-[var(--accent-amber)] cursor-grab active:cursor-grabbing p-1 transition-colors flex-shrink-0">
+              <GripVertical className="w-4 h-4" />
+            </div>
+          )}
+
           <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[var(--accent-amber-muted)] backdrop-blur-md border border-[var(--accent-amber)]/20 flex items-center justify-center flex-shrink-0 shadow-inner">
             <Globe className="w-5 h-5 text-[var(--accent-amber)]" />
           </div>
@@ -119,7 +133,37 @@ export function BannerCard({
 
       {/* Admin Action Buttons (Dashboard Mode Only) */}
       {!isPublicView && (
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+          {onMoveUp && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onMoveUp();
+              }}
+              disabled={!canMoveUp}
+              title="Move Up"
+              className="p-1.5 rounded-xl bg-black/60 hover:bg-black/90 disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
+            >
+              <ChevronUp className="w-4 h-4" />
+            </button>
+          )}
+
+          {onMoveDown && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onMoveDown();
+              }}
+              disabled={!canMoveDown}
+              title="Move Down"
+              className="p-1.5 rounded-xl bg-black/60 hover:bg-black/90 disabled:opacity-30 disabled:cursor-not-allowed text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
+            >
+              <ChevronDown className="w-4 h-4" />
+            </button>
+          )}
+
           {(onEditImage || onImageSelect) && (
             <button
               onClick={(e) => {
@@ -132,7 +176,7 @@ export function BannerCard({
                 }
               }}
               title="Change Banner Image"
-              className="p-2 rounded-xl bg-black/60 hover:bg-black/90 text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
+              className="p-1.5 rounded-xl bg-black/60 hover:bg-black/90 text-zinc-300 hover:text-[var(--accent-amber)] border border-white/15 backdrop-blur-md transition-all active:scale-90"
             >
               <ImageIcon className="w-4 h-4" />
             </button>
@@ -146,7 +190,7 @@ export function BannerCard({
                 onDelete(data.id);
               }}
               title="Delete Link"
-              className="p-2 rounded-xl bg-black/60 hover:bg-rose-950/80 text-zinc-300 hover:text-rose-400 border border-white/15 backdrop-blur-md transition-all active:scale-90"
+              className="p-1.5 rounded-xl bg-black/60 hover:bg-rose-950/80 text-zinc-300 hover:text-rose-400 border border-white/15 backdrop-blur-md transition-all active:scale-90"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -156,3 +200,4 @@ export function BannerCard({
     </motion.div>
   );
 }
+

@@ -61,6 +61,7 @@ export default async function PublicRosterPage({
                 src={getHighResAvatarUrl(profile.photoURL)}
                 alt={profile.displayName || "Profile"}
                 className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center font-bold text-2xl text-[var(--accent-amber)] font-heading">

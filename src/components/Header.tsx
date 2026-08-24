@@ -53,6 +53,7 @@ export function Header() {
                     src={getHighResAvatarUrl(user.photoURL)}
                     alt={user.displayName || "User"}
                     className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
                   <UserIcon className="w-5 h-5 text-[var(--text-secondary)]" />

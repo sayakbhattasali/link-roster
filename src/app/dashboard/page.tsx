@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Plus, Link2, Loader2, Sparkles, QrCode, Edit3 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
@@ -10,13 +10,14 @@ import { BannerCard } from "@/components/BannerCard";
 import { CropModal } from "@/components/CropModal";
 import { QRCodeModal } from "@/components/QRCodeModal";
 import { EditUsernameModal } from "@/components/EditUsernameModal";
-import { parseDomainInfo } from "@/utils/domain";
+import { parseDomain, parseDomainInfo } from "@/utils/domain";
 import { uploadToCloudinary } from "@/utils/cloudinary";
 import {
   getUserLinks,
   saveUserLink,
   deleteUserLink,
   updateLinkImage,
+  updateLinksOrder,
   RosterLinkItem,
 } from "@/services/rosterService";
 
@@ -91,30 +92,72 @@ export default function Dashboard() {
 
     try {
       setIsSubmitting(true);
-      let formattedUrl = newUrl.trim();
-      if (!/^https?:\/\//i.test(formattedUrl)) {
-        formattedUrl = `https://${formattedUrl}`;
-      }
 
-      const { name, domain, defaultImage } = parseDomainInfo(formattedUrl);
+      const { formattedUrl, domain } = parseDomain(newUrl);
+
+      const { name, defaultImage } = parseDomainInfo(formattedUrl);
+      const linkTitle = name || domain;
       const newLinkId = `link_${Date.now()}`;
 
       const newLinkItem: Omit<RosterLinkItem, "createdAt"> = {
         id: newLinkId,
         url: formattedUrl,
-        title: name,
+        title: linkTitle,
         domain: domain,
-        bgImage: defaultImage,
+        bgImage: defaultImage || "",
         order: links.length,
       };
 
       await saveUserLink(user.uid, newLinkItem);
       setLinks((prev) => [newLinkItem as RosterLinkItem, ...prev]);
       setNewUrl("");
-    } catch (err) {
-      console.error("Failed to create link:", err);
+    } catch (error) {
+      console.error("Error adding custom link:", error);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // Handle drag-and-drop reorder
+  const handleReorder = async (newOrder: RosterLinkItem[]) => {
+    setLinks(newOrder);
+    if (!user) return;
+    try {
+      await updateLinksOrder(user.uid, newOrder);
+    } catch (err) {
+      console.error("Failed to persist reordered links:", err);
+    }
+  };
+
+  // Move link up by 1 position
+  const handleMoveUp = async (index: number) => {
+    if (index <= 0 || !user) return;
+    const newLinks = [...links];
+    const temp = newLinks[index];
+    newLinks[index] = newLinks[index - 1];
+    newLinks[index - 1] = temp;
+
+    setLinks(newLinks);
+    try {
+      await updateLinksOrder(user.uid, newLinks);
+    } catch (err) {
+      console.error("Failed to move link up:", err);
+    }
+  };
+
+  // Move link down by 1 position
+  const handleMoveDown = async (index: number) => {
+    if (index >= links.length - 1 || !user) return;
+    const newLinks = [...links];
+    const temp = newLinks[index];
+    newLinks[index] = newLinks[index + 1];
+    newLinks[index + 1] = temp;
+
+    setLinks(newLinks);
+    try {
+      await updateLinksOrder(user.uid, newLinks);
+    } catch (err) {
+      console.error("Failed to move link down:", err);
     }
   };
 
@@ -122,8 +165,10 @@ export default function Dashboard() {
   const handleDeleteLink = async (linkId: string) => {
     if (!user) return;
     try {
-      setLinks((prev) => prev.filter((item) => item.id !== linkId));
+      const updated = links.filter((item) => item.id !== linkId);
+      setLinks(updated);
       await deleteUserLink(user.uid, linkId);
+      await updateLinksOrder(user.uid, updated);
     } catch (err) {
       console.error("Failed to delete link:", err);
     }
@@ -195,7 +240,7 @@ export default function Dashboard() {
             Your Link Roster
           </h1>
           <p className="text-[var(--text-secondary)] text-sm sm:text-base">
-            Paste destination URLs below to build your visual stack.
+            Drag cards or use arrow buttons to rearrange link priority.
           </p>
           <div className="w-12 h-0.5 rounded-full bg-[var(--accent-amber)] mt-3 opacity-60" />
         </div>
@@ -253,7 +298,7 @@ export default function Dashboard() {
         </button>
       </form>
 
-      {/* Banner Cards Stack */}
+      {/* Banner Cards Stack with Reorder */}
       {loadingLinks ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3 text-[var(--text-tertiary)]">
           <Loader2 className="w-8 h-8 animate-spin text-[var(--accent-amber)]" />
@@ -268,25 +313,32 @@ export default function Dashboard() {
           </p>
         </div>
       ) : (
-        <div className="space-y-4 sm:space-y-6">
-          <AnimatePresence>
-            {links.map((link) => (
-              <motion.div
+        <Reorder.Group
+          axis="y"
+          values={links}
+          onReorder={handleReorder}
+          className="space-y-4 sm:space-y-6"
+        >
+          <AnimatePresence initial={false}>
+            {links.map((link, index) => (
+              <Reorder.Item
                 key={link.id}
-                initial={{ opacity: 0, y: 15, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                value={link}
+                className="relative touch-none select-none"
               >
                 <BannerCard
                   data={link}
                   onDelete={() => handleDeleteLink(link.id)}
                   onImageSelect={(file) => handleInitiateImageCrop(link.id, file)}
+                  onMoveUp={() => handleMoveUp(index)}
+                  onMoveDown={() => handleMoveDown(index)}
+                  canMoveUp={index > 0}
+                  canMoveDown={index < links.length - 1}
                 />
-              </motion.div>
+              </Reorder.Item>
             ))}
           </AnimatePresence>
-        </div>
+        </Reorder.Group>
       )}
 
       {/* Cropper Modal */}
