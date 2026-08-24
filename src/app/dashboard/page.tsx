@@ -63,7 +63,7 @@ function ReorderableCardItem({
 }
 
 export default function Dashboard() {
-  const { user, loading: authLoading, signInWithGoogle } = useAuth();
+  const { user, username: authUsername, loading: authLoading, signInWithGoogle } = useAuth();
 
   const [links, setLinks] = useState<RosterLinkItem[]>([]);
   const [loadingLinks, setLoadingLinks] = useState(true);
@@ -78,34 +78,9 @@ export default function Dashboard() {
   // QR Code Modal State
   const [qrModalOpen, setQrModalOpen] = useState(false);
 
-  // Username Handle State
-  const [username, setUsername] = useState<string>("");
   const [editUsernameOpen, setEditUsernameOpen] = useState(false);
 
-  // Load user's claimed username directly from Firestore on mount
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchUserProfile = async () => {
-      try {
-        const userDocRef = doc(db, "users", user.uid);
-        const userDocSnap = await getDoc(userDocRef);
-
-        if (userDocSnap.exists() && userDocSnap.data()?.username) {
-          // Use the claimed custom handle
-          setUsername(userDocSnap.data().username);
-        } else {
-          // Fallback to email prefix only if no handle exists yet
-          const defaultHandle = user.email ? user.email.split("@")[0] : "user";
-          setUsername(defaultHandle);
-        }
-      } catch (err) {
-        console.error("Error fetching username:", err);
-      }
-    };
-
-    fetchUserProfile();
-  }, [user]);
+  const displayUsername = authUsername || (user?.email ? user.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") : "user");
 
   // Load links from Firestore once user is verified
   useEffect(() => {
@@ -298,7 +273,7 @@ export default function Dashboard() {
             onClick={() => setEditUsernameOpen(true)}
             className="flex items-center gap-2 px-3.5 py-2.5 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-default)] rounded-xl text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all group shadow-sm"
           >
-            <span className="text-[var(--accent-amber)] font-semibold">@{username || "set-handle"}</span>
+            <span className="text-[var(--accent-amber)] font-semibold">@{displayUsername}</span>
             <Edit3 className="w-3.5 h-3.5 text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] transition-colors" />
           </button>
 
@@ -398,7 +373,7 @@ export default function Dashboard() {
       <QRCodeModal
         isOpen={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
-        username={username || user?.email?.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") || "user"}
+        username={displayUsername}
         displayName={user?.displayName || "My Roster"}
         avatarUrl={user?.photoURL || undefined}
       />
@@ -409,8 +384,8 @@ export default function Dashboard() {
           isOpen={editUsernameOpen}
           onClose={() => setEditUsernameOpen(false)}
           uid={user.uid}
-          currentUsername={username}
-          onUpdated={(newHandle) => setUsername(newHandle)}
+          currentUsername={authUsername || ""}
+          onUpdated={() => {}} // AuthContext onSnapshot handles state update
         />
       )}
     </div>
