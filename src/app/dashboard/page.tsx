@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Plus, Link2, Loader2, Sparkles, QrCode, Edit3 } from "lucide-react";
+import { Plus, Link2, Loader2, Loader2 as PageLoader, Sparkles, QrCode, Edit3 } from "lucide-react";
 import { motion, AnimatePresence, Reorder, useDragControls } from "framer-motion";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -229,8 +229,30 @@ export default function Dashboard() {
     }
   };
 
-  // Auth gatekeeper view
-  if (!authLoading && !user) {
+  // Full-page loading screen — shown while Firebase resolves auth + Firestore username.
+  // This prevents the "Choose Unique ID" modal from flashing during the transition.
+  if (authLoading) {
+    return (
+      <div className="flex-grow flex flex-col items-center justify-center gap-4 px-4">
+        <div className="relative">
+          <div className="w-16 h-16 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center justify-center shadow-xl">
+            <PageLoader className="w-7 h-7 animate-spin text-[var(--accent-amber)]" />
+          </div>
+          {/* Subtle ambient glow */}
+          <div
+            className="absolute inset-0 rounded-2xl blur-xl opacity-30 -z-10"
+            style={{ background: "var(--accent-amber)" }}
+          />
+        </div>
+        <p className="text-[var(--text-secondary)] text-sm font-medium tracking-wide">
+          Verifying your account…
+        </p>
+      </div>
+    );
+  }
+
+  // Auth gatekeeper view — only shown once loading is complete and user is absent.
+  if (!user) {
     return (
       <div className="flex-grow flex items-center justify-center px-4 py-20">
         <div className="max-w-md w-full text-center bg-[var(--bg-surface)] p-8 sm:p-10 rounded-3xl border border-[var(--border-default)] shadow-2xl">
@@ -378,10 +400,10 @@ export default function Dashboard() {
         avatarUrl={user?.photoURL || undefined}
       />
 
-      {/* Render EditUsernameModal */}
-      {user && (!authLoading) && (
+      {/* Render EditUsernameModal — guarded by !authLoading to prevent flash */}
+      {user && (
         <EditUsernameModal
-          isOpen={editUsernameOpen || (!authUsername)}
+          isOpen={editUsernameOpen || (!authLoading && !authUsername)}
           onClose={() => setEditUsernameOpen(false)}
           uid={user.uid}
           currentUsername={authUsername || ""}
