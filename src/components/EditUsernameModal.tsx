@@ -85,6 +85,11 @@ export function EditUsernameModal({
       setIsSaving(true);
       // Simple 1-step update to user doc:
       await claimUsername(uid, clean);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`roster_username_${uid}`, clean);
+        } catch (_) {}
+      }
       onUpdated(clean);
       onClose();
     } catch (err) {
@@ -95,107 +100,107 @@ export function EditUsernameModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={!isMandatory ? onClose : undefined}
-          className="absolute inset-0 bg-black/70 backdrop-blur-md"
-        />
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={!isMandatory ? onClose : undefined}
+            className="absolute inset-0 bg-black/70 backdrop-blur-md"
+          />
 
-        {/* Modal */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl shadow-2xl p-6 sm:p-8 z-10"
-        >
-          {!isMandatory && (
-            <button
-              onClick={onClose}
-              className="absolute top-5 right-5 p-2 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
+          {/* Modal */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 15 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+            className="relative w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl shadow-2xl p-6 sm:p-8 z-10"
+          >
+            {!isMandatory && (
+              <button
+                onClick={onClose}
+                className="absolute top-5 right-5 p-2 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
 
-          <h3 className="font-heading text-xl font-bold text-[var(--text-primary)] mb-2">Claim Your Handle</h3>
-          <p className="text-sm text-[var(--text-secondary)] mb-6">
-            Choose a unique username for your personal Link Roster URL.
-          </p>
+            <h3 className="font-heading text-xl font-bold text-[var(--text-primary)] mb-2">Claim Your Handle</h3>
+            <p className="text-sm text-[var(--text-secondary)] mb-6">
+              Choose a unique username for your personal Link Roster URL.
+            </p>
 
-          <form onSubmit={handleSave}>
-            <div className="mb-4">
-              <label className="block text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wider mb-2">
-                Custom Username
-              </label>
-              <div className="relative flex items-center">
-                <div className="absolute left-3.5 text-[var(--text-tertiary)] pointer-events-none">
-                  <AtSign className="w-4 h-4" />
+            <form onSubmit={handleSave}>
+              <div className="mb-4">
+                <label className="block text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wider mb-2">
+                  Custom Username
+                </label>
+                <div className="relative flex items-center">
+                  <div className="absolute left-3.5 text-[var(--text-tertiary)] pointer-events-none">
+                    <AtSign className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="text"
+                    value={inputVal}
+                    onChange={(e) => setInputVal(e.target.value.toLowerCase())}
+                    placeholder="username"
+                    className="w-full pl-10 pr-10 py-3 bg-[var(--bg-surface-elevated)] border border-[var(--border-default)] rounded-xl text-[var(--text-primary)] font-mono text-sm placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent-amber)]/50 transition-colors"
+                    maxLength={20}
+                    autoFocus
+                  />
+                  <div className="absolute right-3.5 flex items-center">
+                    {isChecking ? (
+                      <Loader2 className="w-4 h-4 text-[var(--text-tertiary)] animate-spin" />
+                    ) : isAvailable === true ? (
+                      <Check className="w-4 h-4 text-emerald-400" />
+                    ) : isAvailable === false ? (
+                      <AlertCircle className="w-4 h-4 text-rose-400" />
+                    ) : null}
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  value={inputVal}
-                  onChange={(e) => setInputVal(e.target.value.toLowerCase())}
-                  placeholder="username"
-                  className="w-full pl-10 pr-10 py-3 bg-[var(--bg-surface-elevated)] border border-[var(--border-default)] rounded-xl text-[var(--text-primary)] font-mono text-sm placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--accent-amber)]/50 transition-colors"
-                  maxLength={20}
-                  autoFocus
-                />
-                <div className="absolute right-3.5 flex items-center">
-                  {isChecking ? (
-                    <Loader2 className="w-4 h-4 text-[var(--text-tertiary)] animate-spin" />
-                  ) : isAvailable === true ? (
-                    <Check className="w-4 h-4 text-emerald-400" />
-                  ) : isAvailable === false ? (
-                    <AlertCircle className="w-4 h-4 text-rose-400" />
-                  ) : null}
-                </div>
+
+                {/* URL Preview */}
+                <p className="text-xs text-[var(--text-tertiary)] mt-2 font-mono">
+                  linkroster.dev/
+                  <span className="text-[var(--accent-amber)] font-semibold">
+                    {inputVal.trim() || "your-name"}
+                  </span>
+                </p>
+
+                {/* Error Message */}
+                {errorMessage && (
+                  <p className="text-xs text-rose-400 mt-1.5 flex items-center gap-1 font-medium">
+                    {errorMessage}
+                  </p>
+                )}
               </div>
 
-              {/* URL Preview */}
-              <p className="text-xs text-[var(--text-tertiary)] mt-2 font-mono">
-                linkroster.dev/
-                <span className="text-[var(--accent-amber)] font-semibold">
-                  {inputVal.trim() || "your-name"}
-                </span>
-              </p>
-
-              {/* Error Message */}
-              {errorMessage && (
-                <p className="text-xs text-rose-400 mt-1.5 flex items-center gap-1 font-medium">
-                  {errorMessage}
-                </p>
-              )}
-            </div>
-
-            <div className={`flex gap-3 mt-6 ${isMandatory ? 'justify-end' : ''}`}>
-              {!isMandatory && (
+              <div className={`flex gap-3 mt-6 ${isMandatory ? 'justify-end' : ''}`}>
+                {!isMandatory && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-1/2 py-3 px-4 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] font-semibold text-sm rounded-xl transition-all"
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
-                  type="button"
-                  onClick={onClose}
-                  className="w-1/2 py-3 px-4 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] font-semibold text-sm rounded-xl transition-all"
+                  type="submit"
+                  disabled={!isAvailable || isSaving || isChecking}
+                  className={`${isMandatory ? 'w-full' : 'w-1/2'} py-3 px-4 bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] disabled:opacity-50 text-[var(--bg-primary)] font-semibold text-sm rounded-xl transition-all shadow-lg shadow-[var(--accent-amber)]/15 active:scale-95 flex items-center justify-center gap-2`}
                 >
-                  Cancel
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Claim Handle"}
                 </button>
-              )}
-              <button
-                type="submit"
-                disabled={!isAvailable || isSaving || isChecking}
-                className={`${isMandatory ? 'w-full' : 'w-1/2'} py-3 px-4 bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] disabled:opacity-50 text-[var(--bg-primary)] font-semibold text-sm rounded-xl transition-all shadow-lg shadow-[var(--accent-amber)]/15 active:scale-95 flex items-center justify-center gap-2`}
-              >
-                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Claim Handle"}
-              </button>
-            </div>
-          </form>
-        </motion.div>
-      </div>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
     </AnimatePresence>
   );
 }

@@ -31,6 +31,7 @@ const features = [
 
 export default function LandingPage() {
   const { user, signInWithGoogle } = useAuth();
+  const router = useRouter();
 
   return (
     <div className="relative flex flex-col items-center justify-center flex-grow overflow-hidden px-4 sm:px-6">
@@ -61,12 +62,12 @@ export default function LandingPage() {
         <button
           onClick={async () => {
             if (user) {
-              window.location.href = "/dashboard";
+              router.push("/dashboard");
               return;
             }
             try {
               await signInWithGoogle();
-              window.location.href = "/dashboard";
+              router.push("/dashboard");
             } catch (err) {
               console.error("Popup error:", err);
             }

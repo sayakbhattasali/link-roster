@@ -7,7 +7,7 @@ import {
   signOut,
   onAuthStateChanged,
 } from "firebase/auth";
-import { doc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { auth, googleProvider, db } from "@/lib/firebase";
 
 interface AuthContextType {
@@ -40,37 +40,95 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setUser(currentUser);
 
       if (currentUser) {
+        // Fast-path: Check local cache first to provide immediate username and avoid any layout/modal flash
+        let cachedUsername: string | null = null;
+        if (typeof window !== "undefined") {
+          try {
+            cachedUsername = localStorage.getItem(`roster_username_${currentUser.uid}`);
+            if (cachedUsername) {
+              setUsername(cachedUsername);
+            }
+          } catch (_) {}
+        }
+
         try {
           const userRef = doc(db, "users", currentUser.uid);
-          
-          // Subscribe to the user's document for real-time username updates
-          unsubscribeDoc = onSnapshot(userRef, (docSnap) => {
-            if (docSnap.exists() && docSnap.data().username) {
-              setUsername(docSnap.data().username);
-            } else {
-              setUsername(null);
-            }
-            // Once we have the initial snapshot, loading is complete
-            setLoading(false);
-          }, (err) => {
-            console.error("Error subscribing to user doc:", err);
-            setLoading(false);
-          });
 
-          // Sync basic profile data to Firestore
-          await setDoc(
+          // 1. Fetch user doc directly from Firestore FIRST before marking loading as false
+          const userSnap = await getDoc(userRef);
+          let resolvedUsername: string | null = null;
+
+          if (userSnap.exists()) {
+            const data = userSnap.data();
+            if (data && typeof data.username === "string" && data.username.trim()) {
+              resolvedUsername = data.username.trim();
+            }
+          }
+
+          // Update username and local cache with verified Firestore state
+          setUsername(resolvedUsername);
+          if (typeof window !== "undefined") {
+            try {
+              if (resolvedUsername) {
+                localStorage.setItem(`roster_username_${currentUser.uid}`, resolvedUsername);
+              } else {
+                localStorage.removeItem(`roster_username_${currentUser.uid}`);
+              }
+            } catch (_) {}
+          }
+
+          // 2. Attach real-time listener for ongoing updates (e.g. username updates from another tab/modal)
+          if (unsubscribeDoc) {
+            unsubscribeDoc();
+          }
+
+          unsubscribeDoc = onSnapshot(
             userRef,
-            {
-              displayName: currentUser.displayName || "",
-              email: currentUser.email || "",
-              photoURL: currentUser.photoURL || "",
-              updatedAt: serverTimestamp(),
+            (docSnap) => {
+              if (docSnap.exists()) {
+                const data = docSnap.data();
+                if (data && typeof data.username === "string" && data.username.trim()) {
+                  const newUname = data.username.trim();
+                  setUsername(newUname);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.setItem(`roster_username_${currentUser.uid}`, newUname);
+                    } catch (_) {}
+                  }
+                } else if (!docSnap.metadata.hasPendingWrites && (!data || !data.username)) {
+                  // Confirmed server state: user doc has no username
+                  setUsername(null);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.removeItem(`roster_username_${currentUser.uid}`);
+                    } catch (_) {}
+                  }
+                }
+              }
             },
-            { merge: true }
+            (err) => {
+              console.error("Error subscribing to user doc:", err);
+            }
           );
 
+          // 3. Mark loading as completed ONLY after username is properly resolved
+          setLoading(false);
+
+          // 4. Background profile sync (only if user doc is missing basic profile fields)
+          if (!userSnap.exists() || !userSnap.data()?.email) {
+            await setDoc(
+              userRef,
+              {
+                displayName: currentUser.displayName || "",
+                email: currentUser.email || "",
+                photoURL: currentUser.photoURL || "",
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          }
         } catch (err) {
-          console.error("Error syncing user profile to Firestore:", err);
+          console.error("Error fetching user data:", err);
           setLoading(false);
         }
       } else {
@@ -91,7 +149,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const signInWithGoogle = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      const res = await signInWithPopup(auth, googleProvider);
+      if (res.user) {
+        const userRef = doc(db, "users", res.user.uid);
+        await setDoc(
+          userRef,
+          {
+            displayName: res.user.displayName || "",
+            email: res.user.email || "",
+            photoURL: res.user.photoURL || "",
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
     } catch (error) {
       console.error("Google Sign-In Error:", error);
       throw error;
@@ -100,6 +171,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const signOutUser = async () => {
     try {
+      if (user && typeof window !== "undefined") {
+        try {
+          localStorage.removeItem(`roster_username_${user.uid}`);
+        } catch (_) {}
+      }
       await signOut(auth);
       setUser(null);
       setUsername(null);
