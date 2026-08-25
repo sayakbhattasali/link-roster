@@ -15,6 +15,7 @@ interface EditUsernameModalProps {
   uid: string;
   currentUsername: string;
   onUpdated: (newUsername: string) => void;
+  isMandatory?: boolean;
 }
 
 export function EditUsernameModal({
@@ -23,6 +24,7 @@ export function EditUsernameModal({
   uid,
   currentUsername,
   onUpdated,
+  isMandatory = false,
 }: EditUsernameModalProps) {
   const [inputVal, setInputVal] = useState(currentUsername);
   const [isChecking, setIsChecking] = useState(false);
@@ -103,7 +105,7 @@ export function EditUsernameModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={!isMandatory ? onClose : undefined}
           className="absolute inset-0 bg-black/70 backdrop-blur-md"
         />
 
@@ -114,12 +116,14 @@ export function EditUsernameModal({
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           className="relative w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl shadow-2xl p-6 sm:p-8 z-10"
         >
-          <button
-            onClick={onClose}
-            className="absolute top-5 right-5 p-2 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!isMandatory && (
+            <button
+              onClick={onClose}
+              className="absolute top-5 right-5 p-2 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
 
           <h3 className="font-heading text-xl font-bold text-[var(--text-primary)] mb-2">Claim Your Handle</h3>
           <p className="text-sm text-[var(--text-secondary)] mb-6">
@@ -171,18 +175,20 @@ export function EditUsernameModal({
               )}
             </div>
 
-            <div className="flex gap-3 mt-6">
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-1/2 py-3 px-4 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] font-semibold text-sm rounded-xl transition-all"
-              >
-                Cancel
-              </button>
+            <div className={`flex gap-3 mt-6 ${isMandatory ? 'justify-end' : ''}`}>
+              {!isMandatory && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-1/2 py-3 px-4 bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] font-semibold text-sm rounded-xl transition-all"
+                >
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={!isAvailable || isSaving || isChecking}
-                className="w-1/2 py-3 px-4 bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] disabled:opacity-50 text-[var(--bg-primary)] font-semibold text-sm rounded-xl transition-all shadow-lg shadow-[var(--accent-amber)]/15 active:scale-95 flex items-center justify-center gap-2"
+                className={`${isMandatory ? 'w-full' : 'w-1/2'} py-3 px-4 bg-[var(--accent-amber)] hover:bg-[var(--accent-amber-hover)] disabled:opacity-50 text-[var(--bg-primary)] font-semibold text-sm rounded-xl transition-all shadow-lg shadow-[var(--accent-amber)]/15 active:scale-95 flex items-center justify-center gap-2`}
               >
                 {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Claim Handle"}
               </button>

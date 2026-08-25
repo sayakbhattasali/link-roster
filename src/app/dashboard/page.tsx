@@ -80,7 +80,7 @@ export default function Dashboard() {
 
   const [editUsernameOpen, setEditUsernameOpen] = useState(false);
 
-  const displayUsername = authUsername || (user?.email ? user.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") : "user");
+  const displayUsername = authUsername || "";
 
   // Load links from Firestore once user is verified
   useEffect(() => {
@@ -379,13 +379,14 @@ export default function Dashboard() {
       />
 
       {/* Render EditUsernameModal */}
-      {user && (
+      {user && (!authLoading) && (
         <EditUsernameModal
-          isOpen={editUsernameOpen}
+          isOpen={editUsernameOpen || (!authUsername)}
           onClose={() => setEditUsernameOpen(false)}
           uid={user.uid}
           currentUsername={authUsername || ""}
           onUpdated={() => {}} // AuthContext onSnapshot handles state update
+          isMandatory={!authUsername}
         />
       )}
     </div>
